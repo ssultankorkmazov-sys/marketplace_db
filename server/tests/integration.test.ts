@@ -154,6 +154,35 @@ integration('PostgreSQL auth, orders, transactions and admin integration (TEST_D
     expect(leaked.rows[0].count).toBe(orderIds.length);
   });
 
+  it('restores stock exactly once when a Processing order is cancelled and blocks invalid terminal transitions', async () => {
+    const stockBefore = Number((await pool.query('SELECT stock_quantity FROM products WHERE product_id=$1', [productId])).rows[0].stock_quantity);
+    const payload = {
+      items: [{ product_id: productId, quantity: 1 }],
+      shipping: { name: 'Buyer', phone: '+77000000001', city: 'Almaty', address: 'Test 1' }, paymentMethod: 'cash',
+    };
+    const created = await buyer.agent.post('/api/v1/orders').send(payload);
+    expect(created.status).toBe(201);
+    const cancellableId = created.body.order.order_id as number;
+    orderIds.push(cancellableId);
+    expect(Number((await pool.query('SELECT stock_quantity FROM products WHERE product_id=$1', [productId])).rows[0].stock_quantity)).toBe(stockBefore - 1);
+
+    const cancelled = await administrator.agent.patch(`/api/v1/admin/orders/${cancellableId}/status`).send({ status: 'Cancelled' });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.order.status).toBe('Cancelled');
+    expect(Number((await pool.query('SELECT stock_quantity FROM products WHERE product_id=$1', [productId])).rows[0].stock_quantity)).toBe(stockBefore);
+    expect((await administrator.agent.patch(`/api/v1/admin/orders/${cancellableId}/status`).send({ status: 'Cancelled' })).status).toBe(200);
+    expect((await administrator.agent.patch(`/api/v1/admin/orders/${cancellableId}/status`).send({ status: 'Processing' })).status).toBe(409);
+    expect(Number((await pool.query('SELECT stock_quantity FROM products WHERE product_id=$1', [productId])).rows[0].stock_quantity)).toBe(stockBefore);
+
+    const shippedOrder = await buyer.agent.post('/api/v1/orders').send(payload);
+    expect(shippedOrder.status).toBe(201);
+    const shippedId = shippedOrder.body.order.order_id as number;
+    orderIds.push(shippedId);
+    expect((await administrator.agent.patch(`/api/v1/admin/orders/${shippedId}/status`).send({ status: 'Shipped' })).status).toBe(200);
+    expect((await administrator.agent.patch(`/api/v1/admin/orders/${shippedId}/status`).send({ status: 'Cancelled' })).status).toBe(409);
+    expect((await administrator.agent.patch(`/api/v1/admin/orders/${shippedId}/status`).send({ status: 'Delivered' })).status).toBe(200);
+  });
+
   it('denies admin endpoints to guests and ordinary users, while an administrator can manage products and view orders', async () => {
     expect((await request(app()).get('/api/v1/admin/orders')).status).toBe(401);
     expect((await buyer.agent.get('/api/v1/admin/products')).status).toBe(403);

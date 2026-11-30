@@ -46,6 +46,16 @@ class ApiError extends Error { constructor(public status: number, message: strin
 type CheckoutLine = { product_id: number; quantity: number };
 const PAYMENT_METHODS: Record<string, string> = { card: 'Bank Card', kaspi: 'Kaspi Pay', cash: 'Cash on delivery' };
 const ORDER_STATUSES = new Set(['Processing', 'Shipped', 'Delivered', 'Cancelled']);
+const ORDER_STATUS_TRANSITIONS: Record<string, readonly string[]> = {
+  Processing: ['Shipped', 'Cancelled'],
+  Shipped: ['Delivered'],
+  Delivered: [],
+  Cancelled: [],
+};
+
+export function canTransitionOrderStatus(current: string, next: string): boolean {
+  return current === next || (ORDER_STATUS_TRANSITIONS[current] ?? []).includes(next);
+}
 type ProductInput = { name: string; description: string | null; price: number; stock_quantity: number; category_id: number };
 type ProcurementDataStatus = 'READY' | 'INSUFFICIENT_DATA' | 'NO_SALES' | 'NO_HISTORY';
 const MINIMUM_REPEAT_SALE_DAYS = 2;
@@ -1157,6 +1167,28 @@ export function createApp(pool: Pool, options: { secureCookies?: boolean; allowL
         await client.query('COMMIT');
         transactionOpen = false;
         return response.json({ order: { order_id: orderId, status } });
+      }
+      if (!canTransitionOrderStatus(current.rows[0].status, status)) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        await auditBestEffort(pool, {
+          userId: adminId, action: 'ORDER_STATUS_CHANGED', entityType: 'order', entityId: orderId,
+          status: 'FAILURE', details: { reason: 'invalid_transition' },
+        }, request.ip, options.auditPublisher);
+        return response.status(409).json({ error: 'Недопустимый переход статуса заказа.' });
+      }
+      if (current.rows[0].status === 'Processing' && status === 'Cancelled') {
+        const { rows: returnedItems } = await client.query<{ product_id: number; quantity: string }>(
+          `SELECT product_id, SUM(quantity)::text AS quantity FROM public.order_items
+           WHERE order_id=$1 GROUP BY product_id ORDER BY product_id`, [orderId],
+        );
+        for (const item of returnedItems) {
+          const restored = await client.query(
+            'UPDATE public.products SET stock_quantity=stock_quantity+$1 WHERE product_id=$2',
+            [item.quantity, item.product_id],
+          );
+          if (restored.rowCount !== 1) throw new Error('Could not restore stock for a cancelled order.');
+        }
       }
       const updated = await client.query<{ order_id: number; status: string }>(
         'UPDATE orders SET status=$1 WHERE order_id=$2 RETURNING order_id, status', [status, orderId],
