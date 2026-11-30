@@ -15,6 +15,7 @@ try {
     '005_anomaly_queue_dead_letter.sql',
     '006_jeffreys_shadow_mode.sql',
     '007_replenishment_history.sql',
+    '008_procurement_forecast_views.sql', '009_reviews_user_product_unique.sql',
   ];
   const migrations = await Promise.all(names.map(async (name) => ({
     name,

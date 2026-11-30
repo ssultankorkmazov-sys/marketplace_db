@@ -8,7 +8,7 @@ import { createValidatedTestPool } from '../src/testDatabaseConfig.js';
 // This runner intentionally does not load .env and never falls back to DATABASE_URL.
 const pool = createValidatedTestPool(process.env.TEST_DATABASE_URL, (databaseUrl) => createPool({ databaseUrl }));
 try {
-  const names = ['001_auth.sql', '002_order_delivery.sql', '003_audit_logs.sql', '004_anomaly_incidents.sql', '005_anomaly_queue_dead_letter.sql', '006_jeffreys_shadow_mode.sql', '007_replenishment_history.sql'];
+  const names = ['001_auth.sql', '002_order_delivery.sql', '003_audit_logs.sql', '004_anomaly_incidents.sql', '005_anomaly_queue_dead_letter.sql', '006_jeffreys_shadow_mode.sql', '007_replenishment_history.sql', '008_procurement_forecast_views.sql', '009_reviews_user_product_unique.sql'];
   const migrations = await Promise.all(names.map(async (name) => ({
     name,
     sql: await readFile(resolve(process.cwd(), `../db/migrations/${name}`), 'utf8'),
