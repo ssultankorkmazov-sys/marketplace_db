@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  test: { environment: 'node', include: ['tests/**/*.test.ts'] },
+  // PostgreSQL integration files share market_db_test and assert whole-database
+  // snapshots, so file-level parallelism can make their fixtures race.
+  test: { environment: 'node', include: ['tests/**/*.test.ts'], fileParallelism: false },
 });
