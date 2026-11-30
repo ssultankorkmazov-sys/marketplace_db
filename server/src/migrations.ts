@@ -717,7 +717,23 @@ export async function applyMigrations(client: PoolClient, migrations: MigrationF
     const completed: string[] = [];
 
     for (const migration of migrations) {
-      if (applied.has(migration.name)) continue;
+      if (applied.has(migration.name)) {
+        if (!isRepairableMigration(migration.name)) continue;
+        if (await migrationArtifactsPresent(client, migration.name)) continue;
+
+        // These migrations are explicitly idempotent: 008 checks/reuses only
+        // exact valid indexes and replaces canonical views; 009 checks for
+        // duplicate review pairs and creates the unique index when absent.
+        await executeAndVerifyRepairableMigration(client, migration);
+        completed.push(`${migration.name} (repaired missing objects)`);
+        continue;
+      }
+      if (migration.alwaysApply || isRepairableMigration(migration.name)) {
+        await executeAndVerifyRepairableMigration(client, migration);
+        await client.query('INSERT INTO public.schema_migrations (migration_name) VALUES ($1)', [migration.name]);
+        completed.push(migration.name);
+        continue;
+      }
       const { state: legacy, snapshot } = await legacyState(client, migration.name as MigrationName);
       if (legacy.complete) {
         await client.query('INSERT INTO public.schema_migrations (migration_name) VALUES ($1)', [migration.name]);
