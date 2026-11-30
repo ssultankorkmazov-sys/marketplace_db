@@ -701,8 +701,14 @@ export async function assertMigrationMainTargetDatabase(client: Pick<PoolClient,
 }
 
 /** Applies migrations once, adopting only a structurally exact legacy schema. */
-export async function applyMigrations(client: PoolClient, migrations: MigrationFile[]): Promise<string[]> {
-  await client.query('BEGIN');
+export interface ApplyMigrationsOptions {
+  /** Caller owns an open transaction so seed data and migrations can commit atomically. */
+  transactionAlreadyOpen?: boolean;
+}
+
+export async function applyMigrations(client: PoolClient, migrations: MigrationFile[], options: ApplyMigrationsOptions = {}): Promise<string[]> {
+  const ownsTransaction = options.transactionAlreadyOpen !== true;
+  if (ownsTransaction) await client.query('BEGIN');
   try {
     await client.query('SELECT pg_advisory_xact_lock(741923641)');
     await client.query(`CREATE TABLE IF NOT EXISTS public.schema_migrations (
@@ -751,10 +757,10 @@ export async function applyMigrations(client: PoolClient, migrations: MigrationF
       completed.push(migration.name);
     }
 
-    await client.query('COMMIT');
+    if (ownsTransaction) await client.query('COMMIT');
     return completed;
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    if (ownsTransaction) await client.query('ROLLBACK').catch(() => undefined);
     throw error;
   }
 }
