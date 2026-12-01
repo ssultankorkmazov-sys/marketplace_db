@@ -1,8 +1,12 @@
 import type { PoolClient } from 'pg';
 
+import { executeAndVerifyRepairableMigration, isRepairableMigration, migrationArtifactsPresent } from './migrationArtifactIntegrity.js';
+
 export interface MigrationFile {
   name: string;
   sql: string;
+  /** Run canonical view DDL instead of adopting an unverified pre-ledger view. */
+  alwaysApply?: boolean;
 }
 
 export type MigrationName = '001_auth.sql' | '002_order_delivery.sql' | '003_audit_logs.sql' | '004_anomaly_incidents.sql' | '005_anomaly_queue_dead_letter.sql' | '006_jeffreys_shadow_mode.sql' | '007_replenishment_history.sql';
@@ -630,10 +634,20 @@ const schemaSnapshotSql = `
           'begininsertintopublic.anomaly_event_queue(log_id)values(new.log_id)onconflict(log_id)donothing;returnnew;end;'
     ) AS anomaly_trigger_compatible`;
 
-async function legacyState(client: PoolClient, name: MigrationName): Promise<{ state: LegacyState; snapshot: LegacySchemaSnapshot }> {
+async function legacyState(client: Pick<PoolClient, 'query'>, name: MigrationName): Promise<{ state: LegacyState; snapshot: LegacySchemaSnapshot }> {
   const { rows } = await client.query<LegacySchemaSnapshot>(schemaSnapshotSql, [relevantTables[name]]);
   if (!rows[0]) throw new Error(`Could not inspect legacy schema for migration ${name}.`);
   return { state: assessLegacyMigration(name, rows[0]), snapshot: rows[0] };
+}
+
+/** Read-only inspection used by the standalone preflight; shares the runner's exact snapshot and matcher. */
+export async function inspectLegacyMigration(client: Pick<PoolClient, 'query'>, name: MigrationName): Promise<{
+  state: LegacyState;
+  mismatches: LegacySchemaMismatch[];
+  snapshot: LegacySchemaSnapshot;
+}> {
+  const { state, snapshot } = await legacyState(client, name);
+  return { state, mismatches: diagnoseLegacyMigration(name, snapshot), snapshot };
 }
 
 function formatLegacyMismatches(mismatches: LegacySchemaMismatch[]): string {
@@ -700,18 +714,34 @@ export async function assertMigrationMainTargetDatabase(client: Pick<PoolClient,
   }
 }
 
-/** Applies migrations once, adopting only a structurally exact legacy schema. */
 export interface ApplyMigrationsOptions {
+  /** Optional transaction mode used only by the explicitly confirmed Neon runner. */
+  isolationLevel?: 'READ COMMITTED' | 'REPEATABLE READ' | 'SERIALIZABLE';
+  /** Runs under the advisory lock before any ledger DDL. */
+  beforeLedgerCreate?: (client: PoolClient) => Promise<void>;
+  /** Strict ledger creation for targets where a pre-existing ledger must fail closed. */
+  strictLedgerCreation?: boolean;
+  /** Treat rollback failure as a distinct fatal outcome for the caller. */
+  requireRollbackConfirmation?: boolean;
   /** Caller owns an open transaction so seed data and migrations can commit atomically. */
   transactionAlreadyOpen?: boolean;
 }
 
-export async function applyMigrations(client: PoolClient, migrations: MigrationFile[], options: ApplyMigrationsOptions = {}): Promise<string[]> {
+/** Applies migrations once, adopting only a structurally exact legacy schema. */
+export async function applyMigrations(
+  client: PoolClient,
+  migrations: MigrationFile[],
+  options: ApplyMigrationsOptions = {},
+): Promise<string[]> {
   const ownsTransaction = options.transactionAlreadyOpen !== true;
-  if (ownsTransaction) await client.query('BEGIN');
+  if (ownsTransaction) await client.query(options.isolationLevel ? `BEGIN ISOLATION LEVEL ${options.isolationLevel}` : 'BEGIN');
   try {
     await client.query('SELECT pg_advisory_xact_lock(741923641)');
-    await client.query(`CREATE TABLE IF NOT EXISTS public.schema_migrations (
+    await options.beforeLedgerCreate?.(client);
+    await client.query(options.strictLedgerCreation ? `CREATE TABLE public.schema_migrations (
+      migration_name VARCHAR(120) PRIMARY KEY,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )` : `CREATE TABLE IF NOT EXISTS public.schema_migrations (
       migration_name VARCHAR(120) PRIMARY KEY,
       applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`);
@@ -760,7 +790,15 @@ export async function applyMigrations(client: PoolClient, migrations: MigrationF
     if (ownsTransaction) await client.query('COMMIT');
     return completed;
   } catch (error) {
-    if (ownsTransaction) await client.query('ROLLBACK').catch(() => undefined);
+    if (ownsTransaction) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        if (options.requireRollbackConfirmation) {
+          throw new AggregateError([error, rollbackError], 'Migration failed and transaction rollback could not be confirmed.');
+        }
+      }
+    }
     throw error;
   }
 }

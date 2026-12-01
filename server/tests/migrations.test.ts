@@ -439,8 +439,28 @@ function fakeClient(snapshot: LegacySchemaSnapshot, failOnMigrationSql?: string)
       }
       if (sql === failOnMigrationSql) throw new Error('simulated migration SQL execution failure');
       if (/^-- SQL 00[1-7]$/.test(sql)) migrationSql.add(sql);
+      if (sql.includes('CREATE OR REPLACE VIEW public.procurement_forecast')) return { rows: [] };
       if (sql === 'SELECT migration_name FROM public.schema_migrations') {
         return { rows: [...ledger].map((migration_name) => ({ migration_name })) };
+      }
+      if (sql.includes('pg_get_viewdef')) {
+        const signatures: Record<string, string> = {
+          product_sales_stats: 'product_id product_name sold_30_days sold_90_days average_daily_sales products order_items orders sum(delivered_sales.quantity) lower(trim(o.status)) delivered 30 days 90 days current_date o.order_date < current_date + 1 day / 30.0',
+          replenishment_forecast: 'product_sales_stats forecast_30_days safety_stock recommended_purchase stock_status sold_30_days > 0 sold_30_days::numeric / 30.0 sold_90_days::numeric / 90.0 ceil(daily_sales * 30) ceil(daily_sales * 7) daily_sales * 37 out of stock urgent low stock no sales',
+          procurement_forecast: 'sales_180d processing_orders forecast_30d safety_stock recommended_purchase procurement_status sum(oi.quantity) lower(trim(o.status)) delivered shipped processing 180 days ceil(coalesce(s.sales_180d / 180.0 * 30 / 180.0 * 14',
+        };
+        return { rows: Object.entries(signatures).map(([view_name, view_definition]) => ({ view_name, view_definition })) };
+      }
+      if (sql.includes('AS index_definition') && sql.includes('pg_get_indexdef')) {
+        return { rows: [
+          ['idx_orders_order_date', 'CREATE INDEX idx_orders_order_date ON public.orders USING btree (order_date)'],
+          ['idx_orders_status_date', 'CREATE INDEX idx_orders_status_date ON public.orders USING btree (status, order_date)'],
+          ['idx_order_items_product', 'CREATE INDEX idx_order_items_product ON public.order_items USING btree (product_id)'],
+          ['idx_order_items_order', 'CREATE INDEX idx_order_items_order ON public.order_items USING btree (order_id)'],
+        ].map(([index_name, index_definition]) => ({ index_name, index_definition, is_usable: true })) };
+      }
+      if (sql.includes('AS unique_index_complete')) {
+        return { rows: [{ unique_index_complete: true }] };
       }
       if (sql.startsWith('INSERT INTO public.schema_migrations')) {
         ledger.add(String(values?.[0]));
@@ -645,6 +665,56 @@ describe('legacy migration schema detection', () => {
 });
 
 describe('tracked migrations and rollback', () => {
+  it('runs the Neon preflight after the shared advisory lock and before strict ledger creation', async () => {
+    const { client, calls } = fakeClient({ relations: [], columns: [], constraints: [], indexes: [] });
+    let preflightCallIndex = -1;
+    await applyMigrations(client, [], {
+      isolationLevel: 'REPEATABLE READ',
+      strictLedgerCreation: true,
+      beforeLedgerCreate: async () => {
+        preflightCallIndex = calls.length;
+      },
+    });
+
+    const lockIndex = calls.findIndex(({ sql }) => sql === 'SELECT pg_advisory_xact_lock(741923641)');
+    const createIndex = calls.findIndex(({ sql }) => sql.startsWith('CREATE TABLE public.schema_migrations'));
+    expect(calls[0].sql).toBe('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    expect(preflightCallIndex).toBeGreaterThan(lockIndex);
+    expect(preflightCallIndex).toBe(createIndex);
+    expect(calls[createIndex].sql).not.toContain('IF NOT EXISTS');
+    expect(calls.at(-1)?.sql).toBe('COMMIT');
+  });
+
+  it('applies the canonical VIEW migration inside the caller-owned seed transaction', async () => {
+    const { client, calls, ledger } = fakeClient(
+      { relations: [], columns: [], constraints: [], indexes: [] }, undefined,
+      { viewsComplete: false, indexesComplete: false },
+    );
+    const applied = await applyMigrations(client, [{
+      name: '008_procurement_forecast_views.sql', sql: 'CREATE OR REPLACE VIEW public.procurement_forecast AS SELECT 1',
+    }], { transactionAlreadyOpen: true });
+
+    expect(applied).toEqual(['008_procurement_forecast_views.sql']);
+    expect(ledger).toEqual(new Set(['008_procurement_forecast_views.sql']));
+    expect(calls[0]?.sql).toBe('SELECT pg_advisory_xact_lock(741923641)');
+    expect(calls.some(({ sql }) => sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK')).toBe(false);
+    expect(calls.some(({ sql }) => sql.startsWith('CREATE OR REPLACE VIEW public.procurement_forecast'))).toBe(true);
+  });
+
+  it('rolls back and does not create the strict ledger when Neon preflight rejects the schema', async () => {
+    const { client, calls } = fakeClient({ relations: [], columns: [], constraints: [], indexes: [] });
+    await expect(applyMigrations(client, files, {
+      isolationLevel: 'REPEATABLE READ',
+      strictLedgerCreation: true,
+      requireRollbackConfirmation: true,
+      beforeLedgerCreate: async () => { throw new Error('preflight mismatch'); },
+    })).rejects.toThrow('preflight mismatch');
+
+    expect(calls.at(-1)?.sql).toBe('ROLLBACK');
+    expect(calls.some(({ sql }) => sql.startsWith('CREATE TABLE public.schema_migrations'))).toBe(false);
+    expect(calls.some(({ sql }) => /^-- SQL 00[1-7]$/.test(sql))).toBe(false);
+  });
+
   it('adopts exact legacy 001 and 002 effects, then applies 003–007 in order under one transaction', async () => {
     const { client, calls, ledger } = fakeClient(restoredMarketplaceBaselineSnapshot());
     const applied = await applyMigrations(client, files);
