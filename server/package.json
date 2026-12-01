@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json && node scripts/package-replenishment-report.mjs",
+    "build:render": "npm ci --include=dev && npm run build",
     "start": "node dist/index.js",
     "test": "vitest run",
     "db:init": "tsx scripts/init-db.ts",
