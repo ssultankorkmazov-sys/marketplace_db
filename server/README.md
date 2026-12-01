@@ -1,6 +1,6 @@
 # MarketKZ backend and local catalog database
 
-The API uses the seven-table schema and seed data in `../db/marketplace_db.sql`. The source SQL is left unchanged. The backend never imports data on startup.
+The canonical fresh-install path combines the seven-table base schema and labelled TEST DATA in `../db/marketplace_db.sql` with chronological migrations `001_auth.sql` through `009_reviews_user_product_unique.sql`. The backend never imports data on startup.
 
 ## Local development database
 
@@ -14,21 +14,22 @@ The API uses the seven-table schema and seed data in `../db/marketplace_db.sql`.
    Remove-Item Env:ALLOW_DB_INIT
    ```
 
-   The importer only accepts a database URL on loopback (`localhost`, `127.0.0.1`, or `::1`). It creates the target database if it does not exist. If the database already exists, it refuses to import when any user table exists. It does not drop tables or delete data. The source SQL's `CREATE DATABASE` line is skipped because the importer has already selected the target database. A successful import checks all seven tables, 50 rows per table (350 total), seven foreign keys, and all seven synchronized `SERIAL` sequences.
+   The initializer accepts only explicit `DATABASE_URL` targets `market_db` or `market_db_test` on localhost/127.0.0.1 port 5432. It first checks the active PostgreSQL identity and refuses any target containing schema objects; it does not drop tables or delete data. It imports the seven-table base and verifies 50 TEST DATA rows per core table, 350 total, seven base foreign keys and each `SERIAL` sequence's next value. It then applies migrations 001–009 under the same advisory lock, still inside the seed transaction, and verifies the complete ledger and three views before committing. Any failure rolls back both seed and migrations.
 
-4. Install backend dependencies once, apply the additive authentication migration to the already initialized database, and run the API:
+4. Install backend dependencies once and run the API:
 
    ```powershell
    npm --prefix server install
-   npm --prefix server run db:migrate
    npm --prefix server run dev
    ```
 
    `GET http://localhost:3001/api/health` checks the live database connection. Catalog endpoints are under `/api/v1`.
 
-`db:migrate` reads only `TEST_DATABASE_URL` and accepts exactly localhost/127.0.0.1:5432/`market_db_test`. It never loads `.env` or falls back to `DATABASE_URL`. For a restored backup used to rehearse migrations, use the separate `db:migrate:copy` command with `MIGRATION_COPY_DATABASE_URL`; it accepts only localhost/127.0.0.1:5432/`market_db_migration_test`, and additionally requires the active TCP server address to be `127.0.0.1` and port `5432`. Neither runner can migrate `market_db`, and the existing `db:migrate` target remains unchanged. Integration tests use only `TEST_DATABASE_URL` and never initialize or migrate a database.
+`db:migrate` reads only `TEST_DATABASE_URL` and accepts exactly localhost/127.0.0.1:5432/`market_db_test`. It never loads `.env` or falls back to `DATABASE_URL`. `db:migrate:main` separately reads `MAIN_MIGRATION_DATABASE_URL` and validates the active database/address/port for `market_db`; `db:migrate:copy` reads only `MIGRATION_COPY_DATABASE_URL` for `market_db_migration_test`. Each local runner applies the same chronological 001–009 set. This guide covers local setup only; production migration procedures are maintained separately. Integration tests use only `TEST_DATABASE_URL`, never initialize or migrate automatically, and are not run unless that value passes the exact local `market_db_test:5432` guard.
 
-The restored-copy rehearsal applies migration files 001–007 in order through the same transaction and advisory lock used by the regular runner. Existing complete legacy schemas for 001 and 002 are recorded without rerunning their SQL; incomplete or incompatible definitions cause a rollback. The runner does not load migration URLs from `.env` and does not use generic database URL variables as fallbacks.
+The separate Neon workflow is not part of local initialization. `db:preflight:neon` performs a read-only readiness check, while `db:migrate:neon` requires `--confirm-production-neondb`, a dedicated `NEON_MIGRATION_DATABASE_URL`, verified TLS, and a matching `neondb.public` session. Preflight readiness does not replace an independent production migration review.
+
+The restored-copy rehearsal applies migration files 001–009 in order through the shared transaction and advisory lock. Existing complete legacy schemas for 001 and 002 are recorded without rerunning their SQL; incomplete or incompatible definitions cause a rollback. Migration 008 intentionally replaces the three canonical analytical view definitions and records its migration only after successful DDL. The migration runners do not use generic database URL fallbacks.
 
 ## Catalog API
 
@@ -95,6 +96,14 @@ Optional settings are `JEFFREYS_SHADOW_BASELINE_WINDOW_SECONDS`, `JEFFREYS_SHADO
 ### Jeffreys research materials
 
 The standalone implementation in `src/jeffreys.ts` uses additive smoothing (`alpha = 0.5`) and the symmetric Jeffreys divergence formula. The research modules compare the existing five-category grouping with detailed-auth and calibration-frequency-based groupings, and provide chronological synthetic replay and independent validation. See [the synthetic grouping study](reports/jeffreys-grouping-comparison-results-v3.json), [independent synthetic validation](reports/jeffreys-independent-validation-results.json), and [the replay report](reports/jeffreys-replay-results.json). Every result in those three reports is synthetic and does not establish production detection quality.
+
+The grouping comparison reports preserve the evolution of the synthetic study:
+
+- `jeffreys-grouping-comparison-results.json`: original grouping comparison report.
+- `jeffreys-grouping-comparison-results-v2.json`: extended report with per-profile false-signal diagnostics.
+- `jeffreys-grouping-comparison-results-v3.json`: updated grouping comparison that includes `ANOMALY_STATUS_CHANGED` as a separately eligible action category.
+
+These are historical research artifacts, not production calibration results. Version 3 reflects the current grouping implementation; differences between versions should be interpreted in the context of their grouping definitions and report contents.
 
 The previously supplied anonymized historical sample is too sparse for standard calibration: 173 events across five pseudonymous users and 7 active UTC days produced zero sufficient windows at the tested standard minimums (30/10, 50/20, 100/40). The 5/1 exploratory setting yielded only one calibration and three holdout windows; no operational threshold was selected. These aggregate findings and their limitations are summarized in [the publication-safe real-data note](reports/jeffreys-publication-summary.md). Detailed historical replay output and source exports are intentionally not part of the repository because event sequences and timestamps remain sensitive even after pseudonymization.
 
