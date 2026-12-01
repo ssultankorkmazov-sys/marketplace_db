@@ -3,3 +3,12 @@ dist/
 .env
 .env.local
 backups/
+/*.backup
+/*.dump
+/*.bak
+/*.sql
+/*.sql.gz
+/*.tar
+/*.tar.gz
+coverage/
+test-results/
