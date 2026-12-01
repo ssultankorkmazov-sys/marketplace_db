@@ -447,6 +447,16 @@ function matchesConstraint(actual: LegacyConstraint | undefined, expected: Expec
   return true;
 }
 
+function matchesExpectedNotNullConstraint(constraint: LegacyConstraint, snapshot: LegacySchemaSnapshot): boolean {
+  if (constraint.type !== 'n' || constraint.columns.length !== 1) return false;
+  const [columnName] = constraint.columns;
+  return Object.values(expectedColumns).some((columns) => columns.some((expected) => {
+    if (expected.table !== constraint.table || expected.name !== columnName || expected.nullable !== 'NO') return false;
+    const actual = snapshot.columns.find((column) => column.table === constraint.table && column.name === columnName);
+    return matchesColumn(actual, expected);
+  }));
+}
+
 function matchesIndex(actual: LegacyIndex | undefined, expected: ExpectedIndex): boolean {
   return Boolean(actual && actual.schema === 'public' && actual.table === expected.table && actual.name === expected.name &&
     actual.access_method === expected.access_method && actual.is_unique === expected.is_unique && actual.is_valid &&
@@ -514,6 +524,11 @@ export function diagnoseLegacyMigration(name: MigrationName, snapshot: LegacySch
     if (!matchesConstraint(actual, expected)) add(expected.table, `constraint ${actual?.name ?? expected.type}`, expected, actual ?? null);
   }
   for (const actual of snapshot.constraints.filter((constraint) => relevantTables[name].includes(constraint.table))) {
+    // PostgreSQL 18 exposes NOT NULL as contype='n'. Nullability is already
+    // checked against the strict expected column definition above (or by the
+    // migration that introduced this queue column), so only those verified
+    // catalog entries are metadata; unknown constraint types still fail.
+    if (actual.type === 'n' && matchesExpectedNotNullConstraint(actual, snapshot)) continue;
     if (!allowedConstraints.some((expected) => matchesConstraint(actual, expected))) {
       add(actual.table, `constraint ${actual.name}`, 'one of the expected migration or original-schema constraints', actual);
     }

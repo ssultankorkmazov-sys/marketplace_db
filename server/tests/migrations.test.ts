@@ -482,6 +482,47 @@ describe('legacy migration schema detection', () => {
     expect(assessLegacyMigration('004_anomaly_incidents.sql', snapshot)).toEqual({ complete: true, started: true });
   });
 
+  it('recognizes PostgreSQL NOT NULL catalog constraints only when column nullability matches for migrations 001–005', () => {
+    const snapshot = completeSnapshot();
+    for (const entry of snapshot.columns.filter((item) => item.nullable === 'NO')) {
+      snapshot.constraints.push(constraint({
+        table: entry.table, name: `${entry.table}_${entry.name}_not_null`, type: 'n', columns: [entry.name],
+        definition: `NOT NULL ${entry.name}`,
+      }));
+    }
+
+    for (const migration of [
+      '001_auth.sql', '002_order_delivery.sql', '003_audit_logs.sql',
+      '004_anomaly_incidents.sql', '005_anomaly_queue_dead_letter.sql',
+    ] as const) {
+      expect(assessLegacyMigration(migration, snapshot)).toEqual({ complete: true, started: true });
+    }
+  });
+
+  it('rejects a NOT NULL catalog constraint when its expected column is nullable', () => {
+    const snapshot = completeSnapshot();
+    snapshot.columns.find((item) => item.table === 'user_sessions' && item.name === 'expires_at')!.nullable = 'YES';
+    snapshot.constraints.push(constraint({
+      table: 'user_sessions', name: 'user_sessions_expires_at_not_null', type: 'n', columns: ['expires_at'],
+    }));
+
+    expect(assessLegacyMigration('001_auth.sql', snapshot).complete).toBe(false);
+    expect(diagnoseLegacyMigration('001_auth.sql', snapshot)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ table: 'user_sessions', object: 'column expires_at' }),
+      expect.objectContaining({ table: 'user_sessions', object: 'constraint user_sessions_expires_at_not_null' }),
+    ]));
+  });
+
+  it('continues rejecting unknown constraint types', () => {
+    const snapshot = completeSnapshot();
+    snapshot.constraints.push(constraint({ table: 'users', name: 'users_unknown_rule', type: 'x', columns: ['name'] }));
+
+    expect(assessLegacyMigration('001_auth.sql', snapshot).complete).toBe(false);
+    expect(diagnoseLegacyMigration('001_auth.sql', snapshot)).toContainEqual(expect.objectContaining({
+      table: 'users', object: 'constraint users_unknown_rule',
+    }));
+  });
+
   it.each([
     ['primary key on the wrong column', '001_auth.sql', (s: LegacySchemaSnapshot) => { s.constraints.find((c) => c.name === 'user_sessions_pkey')!.columns = ['user_id']; }],
     ['unique constraint on the wrong column', '001_auth.sql', (s: LegacySchemaSnapshot) => { s.constraints.find((c) => c.name === 'user_sessions_token_hash_key')!.columns = ['session_id']; }],
