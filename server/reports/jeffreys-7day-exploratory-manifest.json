@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "timezone": "UTC",
+  "calibrationStartInclusive": "2026-11-03T21:45:39.961Z",
+  "calibrationEndExclusive": "2026-11-08T07:06:08.997Z",
+  "holdoutStartInclusive": "2026-11-08T07:06:08.997Z",
+  "holdoutEndExclusive": "2026-11-14T16:26:38.034Z",
+  "exportedEventCount": 173,
+  "sourceDescription": "approved_anonymized_export"
+}

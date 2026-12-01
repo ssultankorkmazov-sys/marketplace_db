@@ -1,0 +1,462 @@
+{
+  "generatedAt": "2026-11-13T19:48:58.260Z",
+  "dataSource": "provided_anonymized_json_only",
+  "sourceFile": "jeffreys-events.json",
+  "databaseAccessed": false,
+  "productionDataRequested": false,
+  "quality": {
+    "eventCount": 173,
+    "eventsWithUserId": 146,
+    "eventsWithoutUserId": 27,
+    "pseudonymousUserCount": 5,
+    "userDistribution": [
+      {
+        "subject": "U1",
+        "eventCount": 101,
+        "activeUtcDays": 7,
+        "firstSeenUtc": "2026-10-27T21:54:33.936Z",
+        "lastSeenUtc": "2026-11-13T16:26:38.034Z"
+      },
+      {
+        "subject": "U2",
+        "eventCount": 16,
+        "activeUtcDays": 1,
+        "firstSeenUtc": "2026-11-11T05:18:52.355Z",
+        "lastSeenUtc": "2026-11-11T05:27:04.324Z"
+      },
+      {
+        "subject": "U3",
+        "eventCount": 14,
+        "activeUtcDays": 1,
+        "firstSeenUtc": "2026-11-11T05:17:43.356Z",
+        "lastSeenUtc": "2026-11-11T05:17:47.520Z"
+      },
+      {
+        "subject": "U4",
+        "eventCount": 9,
+        "activeUtcDays": 1,
+        "firstSeenUtc": "2026-11-13T16:23:59.142Z",
+        "lastSeenUtc": "2026-11-13T16:26:09.202Z"
+      },
+      {
+        "subject": "U5",
+        "eventCount": 6,
+        "activeUtcDays": 1,
+        "firstSeenUtc": "2026-10-28T05:06:32.333Z",
+        "lastSeenUtc": "2026-10-28T05:11:28.049Z"
+      }
+    ],
+    "actionCounts": {
+      "ADMIN_LOGS_ACCESS_DENIED": 3,
+      "LOGOUT": 16,
+      "LOGIN_FAILED": 81,
+      "LOGIN_SUCCESS": 38,
+      "USER_REGISTERED": 3,
+      "ORDER_CREATED": 12,
+      "ORDER_STATUS_CHANGED": 2,
+      "ANOMALY_STATUS_CHANGED": 5,
+      "PRODUCTS_ACCESS_DENIED": 7,
+      "ADMIN_ORDERS_ACCESS_DENIED": 1,
+      "ADMIN_ANOMALIES_ACCESS_DENIED": 5
+    },
+    "identifiedActionCounts": {
+      "LOGOUT": 16,
+      "LOGIN_FAILED": 65,
+      "LOGIN_SUCCESS": 38,
+      "USER_REGISTERED": 3,
+      "ORDER_CREATED": 12,
+      "ORDER_STATUS_CHANGED": 2,
+      "ANOMALY_STATUS_CHANGED": 5,
+      "ADMIN_LOGS_ACCESS_DENIED": 1,
+      "ADMIN_ANOMALIES_ACCESS_DENIED": 4
+    },
+    "statusCounts": {
+      "SUCCESS": 76,
+      "FAILURE": 97
+    },
+    "identifiedStatusCounts": {
+      "SUCCESS": 76,
+      "FAILURE": 70
+    },
+    "categoryCounts": {
+      "AUTH": 138,
+      "ORDER": 14,
+      "ADMIN_DENIED": 16,
+      "PRODUCT_ADMIN": 0,
+      "OTHER": 5
+    },
+    "identifiedCategoryCounts": {
+      "AUTH": 122,
+      "ORDER": 14,
+      "ADMIN_DENIED": 5,
+      "PRODUCT_ADMIN": 0,
+      "OTHER": 5
+    },
+    "nullUserActionCounts": {
+      "ADMIN_LOGS_ACCESS_DENIED": 2,
+      "LOGIN_FAILED": 16,
+      "PRODUCTS_ACCESS_DENIED": 7,
+      "ADMIN_ORDERS_ACCESS_DENIED": 1,
+      "ADMIN_ANOMALIES_ACCESS_DENIED": 1
+    },
+    "dailyCounts": {
+      "2026-10-27": 10,
+      "2026-10-28": 26,
+      "2026-11-03": 40,
+      "2026-11-09": 27,
+      "2026-11-10": 1,
+      "2026-11-11": 55,
+      "2026-11-13": 14
+    },
+    "activeUtcDayCount": 7,
+    "calendarUtcDayCount": 18,
+    "utcDaysWithoutEvents": 11,
+    "exactDuplicateRows": 0,
+    "firstEventUtc": "2026-10-27T21:45:39.961Z",
+    "lastEventUtc": "2026-11-13T16:26:38.034Z",
+    "sourceQueryCompleteness": "not independently verified from this JSON; the export query manifest was not supplied",
+    "userIdNullEventsExcludedFromPersonalScoring": true,
+    "unknownActionsRemainInOtherCategory": true
+  },
+  "methodology": {
+    "formula": "J(P,Q) = sum_i (p_i-q_i) * ln(p_i/q_i)",
+    "alpha": 0.5,
+    "baselineDays": 6,
+    "currentWindowHours": 24,
+    "evaluationStepHours": 24,
+    "currentWindowsNonOverlappingByDuration": true,
+    "split": {
+      "calibration": {
+        "startInclusive": "2026-11-02T21:45:39.961Z",
+        "endExclusive": "2026-11-08T07:06:08.997Z"
+      },
+      "holdout": {
+        "startInclusive": "2026-11-08T07:06:08.997Z",
+        "endExclusive": "2026-11-14T16:26:38.034Z"
+      }
+    },
+    "calibrationThresholdsDerivedOnlyFromCalibration": true,
+    "holdoutUsedOnlyForIndependentComparison": true,
+    "candidateQuantiles": [
+      0.95,
+      0.99
+    ],
+    "exploratoryMinimumsAreNotOperational": true,
+    "thresholdDecision": "No operational threshold selected: the calibration sample is too small and events are not labelled as known-normal."
+  },
+  "configurations": [
+    {
+      "configuration": {
+        "baselineDays": 6,
+        "currentWindowHours": 24,
+        "evaluationStepHours": 24,
+        "alpha": 0.5,
+        "minimumBaselineObservations": 30,
+        "minimumCurrentObservations": 10,
+        "label": "standard_30_10",
+        "exploratory": false
+      },
+      "calibration": {
+        "nonOverlappingFullWindows": 5,
+        "sufficientWindows": 0,
+        "insufficientWindows": 5,
+        "excludedOutsidePeriod": 21,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 0,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": []
+      },
+      "holdout": {
+        "nonOverlappingFullWindows": 7,
+        "sufficientWindows": 0,
+        "insufficientWindows": 7,
+        "excludedOutsidePeriod": 15,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 4,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": []
+      },
+      "calibrationThresholdCandidates": [
+        {
+          "quantile": 0.95,
+          "threshold": null,
+          "calibrationWindowCount": 0,
+          "holdoutWindowCount": 0,
+          "holdoutExceedances": null,
+          "holdoutExceedanceRate": null
+        },
+        {
+          "quantile": 0.99,
+          "threshold": null,
+          "calibrationWindowCount": 0,
+          "holdoutWindowCount": 0,
+          "holdoutExceedances": null,
+          "holdoutExceedanceRate": null
+        }
+      ]
+    },
+    {
+      "configuration": {
+        "baselineDays": 6,
+        "currentWindowHours": 24,
+        "evaluationStepHours": 24,
+        "alpha": 0.5,
+        "minimumBaselineObservations": 50,
+        "minimumCurrentObservations": 20,
+        "label": "standard_50_20",
+        "exploratory": false
+      },
+      "calibration": {
+        "nonOverlappingFullWindows": 5,
+        "sufficientWindows": 0,
+        "insufficientWindows": 5,
+        "excludedOutsidePeriod": 21,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 0,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": []
+      },
+      "holdout": {
+        "nonOverlappingFullWindows": 7,
+        "sufficientWindows": 0,
+        "insufficientWindows": 7,
+        "excludedOutsidePeriod": 15,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 4,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": []
+      },
+      "calibrationThresholdCandidates": [
+        {
+          "quantile": 0.95,
+          "threshold": null,
+          "calibrationWindowCount": 0,
+          "holdoutWindowCount": 0,
+          "holdoutExceedances": null,
+          "holdoutExceedanceRate": null
+        },
+        {
+          "quantile": 0.99,
+          "threshold": null,
+          "calibrationWindowCount": 0,
+          "holdoutWindowCount": 0,
+          "holdoutExceedances": null,
+          "holdoutExceedanceRate": null
+        }
+      ]
+    },
+    {
+      "configuration": {
+        "baselineDays": 6,
+        "currentWindowHours": 24,
+        "evaluationStepHours": 24,
+        "alpha": 0.5,
+        "minimumBaselineObservations": 100,
+        "minimumCurrentObservations": 40,
+        "label": "standard_100_40",
+        "exploratory": false
+      },
+      "calibration": {
+        "nonOverlappingFullWindows": 5,
+        "sufficientWindows": 0,
+        "insufficientWindows": 5,
+        "excludedOutsidePeriod": 21,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 0,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": []
+      },
+      "holdout": {
+        "nonOverlappingFullWindows": 7,
+        "sufficientWindows": 0,
+        "insufficientWindows": 7,
+        "excludedOutsidePeriod": 15,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 4,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": []
+      },
+      "calibrationThresholdCandidates": [
+        {
+          "quantile": 0.95,
+          "threshold": null,
+          "calibrationWindowCount": 0,
+          "holdoutWindowCount": 0,
+          "holdoutExceedances": null,
+          "holdoutExceedanceRate": null
+        },
+        {
+          "quantile": 0.99,
+          "threshold": null,
+          "calibrationWindowCount": 0,
+          "holdoutWindowCount": 0,
+          "holdoutExceedances": null,
+          "holdoutExceedanceRate": null
+        }
+      ]
+    },
+    {
+      "configuration": {
+        "baselineDays": 6,
+        "currentWindowHours": 24,
+        "evaluationStepHours": 24,
+        "alpha": 0.5,
+        "minimumBaselineObservations": 5,
+        "minimumCurrentObservations": 1,
+        "label": "exploratory_5_1",
+        "exploratory": true
+      },
+      "calibration": {
+        "nonOverlappingFullWindows": 5,
+        "sufficientWindows": 1,
+        "insufficientWindows": 4,
+        "excludedOutsidePeriod": 21,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 0,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": [
+          {
+            "subject": "U1",
+            "evaluatedAtUtc": "2026-11-03T21:54:33.936Z",
+            "baselineStartUtc": "2026-10-27T21:54:33.936Z",
+            "baselineEndUtc": "2026-11-02T21:54:33.936Z",
+            "currentStartUtc": "2026-11-02T21:54:33.936Z",
+            "currentEndUtc": "2026-11-03T21:54:33.936Z",
+            "baselineObservations": 27,
+            "currentObservations": 26,
+            "status": "sufficient_data",
+            "divergence": 0.22224777779460056,
+            "baselineDistribution": {
+              "AUTH": 0.864406779661017,
+              "ORDER": 0.0847457627118644,
+              "ADMIN_DENIED": 0.01694915254237288,
+              "PRODUCT_ADMIN": 0.01694915254237288,
+              "OTHER": 0.01694915254237288
+            },
+            "currentDistribution": {
+              "AUTH": 0.8596491228070176,
+              "ORDER": 0.017543859649122806,
+              "ADMIN_DENIED": 0.017543859649122806,
+              "PRODUCT_ADMIN": 0.017543859649122806,
+              "OTHER": 0.08771929824561403
+            }
+          }
+        ]
+      },
+      "holdout": {
+        "nonOverlappingFullWindows": 7,
+        "sufficientWindows": 3,
+        "insufficientWindows": 4,
+        "excludedOutsidePeriod": 15,
+        "excludedIncompleteBaseline": 0,
+        "excludedOverlappingWindow": 4,
+        "excludedSharedBoundaryEvent": 0,
+        "scoredWindows": [
+          {
+            "subject": "U1",
+            "evaluatedAtUtc": "2026-11-09T21:54:33.936Z",
+            "baselineStartUtc": "2026-11-02T21:54:33.936Z",
+            "baselineEndUtc": "2026-11-08T21:54:33.936Z",
+            "currentStartUtc": "2026-11-08T21:54:33.936Z",
+            "currentEndUtc": "2026-11-09T21:54:33.936Z",
+            "baselineObservations": 26,
+            "currentObservations": 20,
+            "status": "sufficient_data",
+            "divergence": 0.09624046890576791,
+            "baselineDistribution": {
+              "AUTH": 0.8596491228070176,
+              "ORDER": 0.017543859649122806,
+              "ADMIN_DENIED": 0.017543859649122806,
+              "PRODUCT_ADMIN": 0.017543859649122806,
+              "OTHER": 0.08771929824561403
+            },
+            "currentDistribution": {
+              "AUTH": 0.9111111111111111,
+              "ORDER": 0.022222222222222223,
+              "ADMIN_DENIED": 0.022222222222222223,
+              "PRODUCT_ADMIN": 0.022222222222222223,
+              "OTHER": 0.022222222222222223
+            }
+          },
+          {
+            "subject": "U1",
+            "evaluatedAtUtc": "2026-11-10T21:54:33.936Z",
+            "baselineStartUtc": "2026-11-03T21:54:33.936Z",
+            "baselineEndUtc": "2026-11-09T21:54:33.936Z",
+            "currentStartUtc": "2026-11-09T21:54:33.936Z",
+            "currentEndUtc": "2026-11-10T21:54:33.936Z",
+            "baselineObservations": 20,
+            "currentObservations": 1,
+            "status": "sufficient_data",
+            "divergence": 1.2618218611476257,
+            "baselineDistribution": {
+              "AUTH": 0.9111111111111111,
+              "ORDER": 0.022222222222222223,
+              "ADMIN_DENIED": 0.022222222222222223,
+              "PRODUCT_ADMIN": 0.022222222222222223,
+              "OTHER": 0.022222222222222223
+            },
+            "currentDistribution": {
+              "AUTH": 0.42857142857142855,
+              "ORDER": 0.14285714285714285,
+              "ADMIN_DENIED": 0.14285714285714285,
+              "PRODUCT_ADMIN": 0.14285714285714285,
+              "OTHER": 0.14285714285714285
+            }
+          },
+          {
+            "subject": "U1",
+            "evaluatedAtUtc": "2026-11-11T21:54:33.936Z",
+            "baselineStartUtc": "2026-11-04T21:54:33.936Z",
+            "baselineEndUtc": "2026-11-10T21:54:33.936Z",
+            "currentStartUtc": "2026-11-10T21:54:33.936Z",
+            "currentEndUtc": "2026-11-11T21:54:33.936Z",
+            "baselineObservations": 21,
+            "currentObservations": 24,
+            "status": "sufficient_data",
+            "divergence": 0.21560465722170472,
+            "baselineDistribution": {
+              "AUTH": 0.9148936170212766,
+              "ORDER": 0.02127659574468085,
+              "ADMIN_DENIED": 0.02127659574468085,
+              "PRODUCT_ADMIN": 0.02127659574468085,
+              "OTHER": 0.02127659574468085
+            },
+            "currentDistribution": {
+              "AUTH": 0.8113207547169812,
+              "ORDER": 0.018867924528301886,
+              "ADMIN_DENIED": 0.018867924528301886,
+              "PRODUCT_ADMIN": 0.018867924528301886,
+              "OTHER": 0.1320754716981132
+            }
+          }
+        ]
+      },
+      "calibrationThresholdCandidates": [
+        {
+          "quantile": 0.95,
+          "threshold": 0.22224777779460056,
+          "calibrationWindowCount": 1,
+          "holdoutWindowCount": 3,
+          "holdoutExceedances": 1,
+          "holdoutExceedanceRate": 0.3333333333333333
+        },
+        {
+          "quantile": 0.99,
+          "threshold": 0.22224777779460056,
+          "calibrationWindowCount": 1,
+          "holdoutWindowCount": 3,
+          "holdoutExceedances": 1,
+          "holdoutExceedanceRate": 0.3333333333333333
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "The observed file spans fewer than seven active UTC dates and contains only five pseudonymous users.",
+    "A single user contributes most identified events; score windows from that user are clustered, not independent observations.",
+    "No benign/attack ground-truth labels are available, so holdout exceedance is not a false-positive rate or proof of attack.",
+    "The file does not include an export manifest; completeness against the source query cannot be independently established.",
+    "No events without user_id are included in per-user replay."
+  ]
+}
