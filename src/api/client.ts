@@ -1,7 +1,7 @@
 import type { Category, Product } from '../types/database'
 import type { ProductStats } from '../services'
 
-const API_ROOT = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '')
+const API_ROOT = (import.meta.env.MODE === 'render' ? '/api/v1' : import.meta.env.VITE_API_URL || '/api/v1').replace(/\/$/, '')
 
 export interface ProductListOptions {
   q?: string;

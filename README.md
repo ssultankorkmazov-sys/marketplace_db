@@ -12,7 +12,7 @@ The backend does not import or reset the database on startup. `db/marketplace_db
 
 ## Production hosting
 
-The supported login deployment serves the frontend and API together at `https://marketkz-api.onrender.com`. The GitHub Pages build redirects visitors and deep links to that same-origin app. This avoids relying on browser third-party-cookie allowances. On the Render service, use the repository root as Root Directory, `npm run build:render` as Build Command, and `npm --prefix server start` as Start Command. Set build-time `VITE_BASE_PATH=/` and `VITE_API_URL=/api/v1`; retain the existing production `DATABASE_URL` and `NODE_ENV=production`. GitHub Pages remains a redirect entry point; its cross-site API build is not the supported login origin.
+The supported login deployment serves the frontend and API together at `https://marketkz-api.onrender.com`. The GitHub Pages build redirects visitors and deep links to that same-origin app. This avoids relying on browser third-party-cookie allowances. On the Render service, use the repository root as Root Directory, `npm run build:render` as Build Command, and `npm --prefix server start` as Start Command. The Render build mode forces Vite `base=/` and API `/api/v1`; no `VITE_BASE_PATH` or `VITE_API_URL` dashboard variable is required. Retain the existing production `DATABASE_URL` and `NODE_ENV=production`. GitHub Pages remains a redirect entry point; its cross-site API build is not the supported login origin.
 
 ## Audit log and live activity
 
