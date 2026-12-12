@@ -49,7 +49,11 @@ Product list responses include `items`, `page`, `pageSize`, `total`, and `totalP
 - `POST /api/v1/auth/logout` revokes the session.
 - `PATCH /api/v1/profile` updates the authenticated account's name, phone, and address only.
 
-Sessions use `HttpOnly; SameSite=Lax` cookies and hashed random tokens in PostgreSQL. In production the cookie is also `Secure`.
+Sessions use `HttpOnly; SameSite=None` cookies and hashed random tokens in PostgreSQL. In production the cookie is also `Secure`. The GitHub Pages frontend and Render API are cross-site, so browser third-party-cookie policies can still block this cookie even when CORS and `credentials: include` are correct. The production same-origin setup below removes that dependency without changing the existing cookie contract.
+
+### Same-origin Render app
+
+To build the same-origin app on the existing Render web service, set its **Build Command** to `npm run build:render` and **Start Command** to `npm --prefix server start`. Set build-time `VITE_BASE_PATH=/` and `VITE_API_URL=/api/v1`; keep the existing `DATABASE_URL` server secret unchanged. The build creates the root `dist/` frontend and the backend serves it in production. Leave `VITE_CANONICAL_APP_URL` unset on Render. The GitHub Pages build redirects visitors and deep links to `https://marketkz-api.onrender.com` so login requests and session cookies share one origin. Do not set a different absolute `VITE_API_URL` for the Render-hosted frontend.
 
 To enable the local admin demonstration, register an ordinary account through the app. Then connect to the local database as its trusted owner, run the `SELECT` and targeted `UPDATE users SET role = 'admin' ... AND password_hash IS NOT NULL` examples in the root README, and verify exactly one row was updated. Never add role selection to registration or profile forms, and never commit database credentials.
 

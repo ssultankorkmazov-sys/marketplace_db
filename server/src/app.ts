@@ -2,7 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { checkDatabase, checkDatabaseReadiness } from './db.js';
@@ -19,7 +19,7 @@ const ALLOWED_FRONTEND_ORIGINS = new Set([
   'http://127.0.0.1:5173',
 ]);
 export function isAllowedFrontendOrigin(origin: string | undefined, allowLocalOrigins = true): origin is string {
-  return origin === 'https://ssultankorkmazov-sys.github.io' ||
+  return origin === 'https://ssultankorkmazov-sys.github.io' || origin === 'https://marketkz-api.onrender.com' ||
     (allowLocalOrigins && origin !== undefined && ALLOWED_FRONTEND_ORIGINS.has(origin));
 }
 type UserRow = { user_id: number; name: string; email: string; phone: string; address: string | null; role: 'user' | 'admin' };
@@ -132,7 +132,7 @@ const SYNTHETIC_REPLENISHMENT_REPORT_PATH = basename(appModuleDirectory) === 'sr
   ? fileURLToPath(new URL('../../ml/sales_prediction/reports/phase3ab-synthetic-replenishment.json', import.meta.url))
   : join(appModuleDirectory, 'demo', 'phase3ab-synthetic-replenishment.json');
 
-export function createApp(pool: Pool, options: { secureCookies?: boolean; allowLocalOrigins?: boolean; auditPublisher?: AuditPublisher; jeffreysDetectorEnabled?: boolean; jeffreysShadowModeEnabled?: boolean; replenishmentDemoReportPath?: string } = {}) {
+export function createApp(pool: Pool, options: { secureCookies?: boolean; allowLocalOrigins?: boolean; auditPublisher?: AuditPublisher; jeffreysDetectorEnabled?: boolean; jeffreysShadowModeEnabled?: boolean; replenishmentDemoReportPath?: string; frontendDistPath?: string } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use((request, response, next) => {
@@ -1514,6 +1514,14 @@ export function createApp(pool: Pool, options: { secureCookies?: boolean; allowL
       return response.json(rows[0]);
     } catch (error) { return sendDatabaseError(error, next); }
   });
+
+  if (options.frontendDistPath) {
+    app.use(express.static(options.frontendDistPath, { index: false }));
+    app.get('*', (request, response, next) => {
+      if (request.path === '/api' || request.path.startsWith('/api/') || extname(request.path) || !request.accepts('html')) return response.status(404).json({ error: 'Not found' });
+      return response.sendFile(join(options.frontendDistPath!, 'index.html'), (error) => { if (error) next(error); });
+    });
+  }
 
   app.use((_request, response) => {
     response.status(404).json({ error: 'Not found' });

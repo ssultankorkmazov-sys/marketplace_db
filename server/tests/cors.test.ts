@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { createApp } from '../src/app.js';
 
 const frontendOrigin = 'https://ssultankorkmazov-sys.github.io';
+const canonicalOrigin = 'https://marketkz-api.onrender.com';
 const localOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
 
 describe('CORS allowlist', () => {
@@ -47,6 +48,19 @@ describe('CORS allowlist', () => {
       .set('Origin', frontendOrigin);
     expect(response.status).toBe(200);
     expect(response.headers['access-control-allow-origin']).toBe(frontendOrigin);
+    expect(response.headers['access-control-allow-credentials']).toBe('true');
+  });
+
+  it('allows the same-origin Render app to make authenticated API requests', async () => {
+    const user = { user_id: 1, name: 'Test', email: 'test@example.kz', phone: '12345', address: null, role: 'user' };
+    const query = vi.fn().mockResolvedValue({ rows: [user] });
+    const response = await request(createApp({ query } as unknown as Pool, { allowLocalOrigins: false }))
+      .get('/api/v1/auth/me')
+      .set('Origin', canonicalOrigin)
+      .set('Cookie', `marketkz_session=${'a'.repeat(43)}`);
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject(user);
+    expect(response.headers['access-control-allow-origin']).toBe(canonicalOrigin);
     expect(response.headers['access-control-allow-credentials']).toBe('true');
   });
 

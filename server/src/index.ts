@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import { createServer } from 'node:http';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { checkDatabase, createPool } from './db.js';
@@ -23,6 +24,7 @@ async function main() {
       secureCookies: config.nodeEnv === 'production', allowLocalOrigins, auditPublisher,
       jeffreysDetectorEnabled: config.jeffreysDetectorEnabled,
       jeffreysShadowModeEnabled: config.jeffreysShadowModeEnabled,
+      frontendDistPath: config.nodeEnv === 'production' ? resolve(dirname(fileURLToPath(import.meta.url)), '../../dist') : undefined,
     }));
     realtime = createAuditRealtime(server, pool, { allowLocalOrigins });
     const anomalyConfig = loadAnomalyRuleConfig();

@@ -14,7 +14,7 @@ function auditInsertResult(values: unknown[] = []) {
 }
 
 describe('server authentication and profile', () => {
-  it('sets a secure cross-site session cookie when running in production mode', async () => {
+  it('sets a secure cross-site-compatible session cookie when running in production mode', async () => {
     const query = vi.fn().mockImplementation((sql: string, values: unknown[] = []) => sql.includes('INSERT INTO users')
       ? Promise.resolve({ rows: [person] }) : sql.includes('INSERT INTO audit_logs')
         ? Promise.resolve(auditInsertResult(values)) : Promise.resolve({ rows: [] }));
@@ -85,13 +85,31 @@ describe('server authentication and profile', () => {
         ? Promise.resolve(auditInsertResult(values)) : Promise.resolve({ rows: [] }));
     await request(appWith(registerQuery)).post('/api/v1/auth/register').send({ name: person.name, email: person.email, phone: person.phone, password: 'long-password' });
     const hash = String(registerQuery.mock.calls[0][1][4]);
-    const loginQuery = vi.fn().mockImplementation((sql: string, values: unknown[] = []) => sql.includes('INSERT INTO audit_logs')
-      ? Promise.resolve(auditInsertResult(values)) : sql.includes('FROM users WHERE lower(email)')
-        ? Promise.resolve({ rows: [{ ...person, password_hash: hash }] }) : Promise.resolve({ rows: [] }));
-    const success = await request(appWith(loginQuery)).post('/api/v1/auth/login').send({ email: person.email, password: 'long-password' });
+    let storedTokenHash: string | null = null;
+    const loginQuery = vi.fn().mockImplementation((sql: string, values: unknown[] = []) => {
+      if (sql.includes('INSERT INTO audit_logs')) return Promise.resolve(auditInsertResult(values));
+      if (sql.includes('FROM users WHERE lower(email)')) return Promise.resolve({ rows: [{ ...person, password_hash: hash }] });
+      if (sql.includes('INSERT INTO user_sessions')) { storedTokenHash = String(values[1]); return Promise.resolve({ rows: [] }); }
+      if (sql.includes('FROM user_sessions')) return Promise.resolve({ rows: values[0] === storedTokenHash && storedTokenHash ? [person] : [] });
+      if (sql.includes('DELETE FROM user_sessions')) { expect(values[0]).toBe(storedTokenHash); storedTokenHash = null; return Promise.resolve({ rows: [] }); }
+      return Promise.resolve({ rows: [] });
+    });
+    const agent = request.agent(appWith(loginQuery));
+    const success = await agent.post('/api/v1/auth/login').send({ email: person.email, password: 'long-password' });
     expect(success.status).toBe(200);
     expect(success.body.user).toMatchObject(person);
     expect(JSON.stringify(success.body)).not.toContain(hash);
-    expect((await request(appWith(loginQuery)).post('/api/v1/auth/login').send({ email: person.email, password: 'incorrect' })).status).toBe(401);
+    expect(success.headers['set-cookie'][0]).toMatch(/HttpOnly/);
+    const cookieToken = success.headers['set-cookie'][0].match(/marketkz_session=([^;]+)/)?.[1];
+    expect(cookieToken).toBeTruthy();
+    expect(storedTokenHash).toMatch(/^[a-f\d]{64}$/);
+    expect(storedTokenHash).not.toBe(cookieToken);
+    expect((await agent.get('/api/v1/auth/me')).body.user).toMatchObject(person);
+    const sessionLookup = loginQuery.mock.calls.find(([sql]) => String(sql).includes('FROM user_sessions'))!;
+    expect(String(sessionLookup[0])).toContain('s.expires_at > NOW()');
+    expect(sessionLookup[1][0]).toBe(storedTokenHash);
+    expect((await agent.post('/api/v1/auth/logout')).status).toBe(204);
+    expect((await agent.get('/api/v1/auth/me')).status).toBe(401);
+    expect((await agent.post('/api/v1/auth/login').send({ email: person.email, password: 'incorrect' })).status).toBe(401);
   });
 });

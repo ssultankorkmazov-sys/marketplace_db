@@ -4,6 +4,6 @@ import tailwind from '@tailwindcss/vite'
 
 export default defineConfig({
     plugins: [react(), tailwind()],
-    base: '/marketplace_db/',
+    base: process.env.VITE_BASE_PATH || '/marketplace_db/',
     server: { proxy: { '/api': { target: 'http://localhost:3001', ws: true } } },
 })

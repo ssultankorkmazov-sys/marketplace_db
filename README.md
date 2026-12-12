@@ -12,7 +12,7 @@ The backend does not import or reset the database on startup. `db/marketplace_db
 
 ## Production hosting
 
-The GitHub Pages workflow builds the frontend with `VITE_API_URL=https://marketkz-api.onrender.com/api/v1`. The API allows credentialed browser requests from the Pages origin `https://ssultankorkmazov-sys.github.io`; local origins `http://localhost:5173` and `http://127.0.0.1:5173` are allowed only outside production. Keep `NODE_ENV=production` on the Render service so its cross-site session cookie is sent with `SameSite=None; Secure`.
+The supported login deployment serves the frontend and API together at `https://marketkz-api.onrender.com`. The GitHub Pages build redirects visitors and deep links to that same-origin app. This avoids relying on browser third-party-cookie allowances. On the Render service, use the repository root as Root Directory, `npm run build:render` as Build Command, and `npm --prefix server start` as Start Command. Set build-time `VITE_BASE_PATH=/` and `VITE_API_URL=/api/v1`; retain the existing production `DATABASE_URL` and `NODE_ENV=production`. GitHub Pages remains a redirect entry point; its cross-site API build is not the supported login origin.
 
 ## Audit log and live activity
 
@@ -30,7 +30,7 @@ Render Web Services support WebSockets. Live broadcasts are held in the current 
 
 ## Authentication
 
-Registration, login, logout and profile updates use the backend. Passwords are hashed with Node's scrypt. Sessions use random tokens in HttpOnly, SameSite=Lax cookies; PostgreSQL stores token hashes and expirations. Production cookies are Secure. The API never returns password hashes.
+Registration, login, logout and profile updates use the backend. Passwords are hashed with Node's scrypt. Sessions use random tokens in HttpOnly cookies; PostgreSQL stores token hashes and expirations. Production cookies are Secure and SameSite=None for compatibility during the GitHub Pages redirect transition. The API never returns password hashes.
 
 Checkout creates the order and its items in one PostgreSQL transaction, recalculates prices from the database, and decrements stock under row locks. The basket remains in browser storage for this educational MVP. Order history is scoped to the signed-in user by the API. Payment records are Pending for demonstration only; no payment is collected.
 
