@@ -54,17 +54,16 @@ WHERE lower(email) = lower('admin@example.kz')
 
 Replace the example email with the address used at registration and confirm PostgreSQL reports exactly one updated row. Run these statements only against the local demonstration database using a trusted database-owner connection; never put database credentials in frontend code. Sign out and back in (or reload) to refresh the admin UI.
 
-## Короткая демонстрация проекта
+## Short Project Demonstration
 
-1. Запустите локальную PostgreSQL и примените миграции при необходимости: `npm --prefix server run db:migrate`.
-2. В отдельных терминалах запустите API (`npm --prefix server run dev`) и frontend (`npm run dev`), затем откройте адрес Vite, обычно `http://localhost:5173`.
-3. Покажите каталог и карточку товара. Зарегистрируйте покупателя через форму приложения: роль обычного пользователя назначается сервером.
-4. Добавьте товар в корзину, измените количество и оформите заказ с демонстрационным способом оплаты. Реальные платежи не выполняются; заказ получает статус `Processing`, платёж — `Pending`.
-5. Откройте «Мои заказы» и страницу деталей: история загружается с backend и ограничена текущей учётной записью.
-6. Для админской части зарегистрируйте отдельную учётную запись и назначьте ей роль по приведённой выше локальной SQL-инструкции. Выйдите и войдите снова, откройте админ-панель, покажите список заказов и создайте или отредактируйте товар. Для удаления выбирайте товар, ещё не связанный с заказом или отзывом: PostgreSQL корректно запрещает удаление связанных товаров.
+1. Start the local PostgreSQL instance and apply migrations if necessary: `npm --prefix server run db:migrate`.
+2. In separate terminals, start the API (`npm --prefix server run dev`) and the frontend (`npm run dev`). Then open the Vite address, usually `http://localhost:5173`.
+3. Demonstrate the product catalog and a product details page. Register a customer using the application form. The server automatically assigns the regular user role.
+4. Add a product to the cart, change its quantity, and place an order using the demo payment method. No real payments are processed. The order receives the `Processing` status, while the payment receives the `Pending` status.
+5. Open **My Orders** and the order details page. Order history is loaded from the backend and is restricted to the currently authenticated account.
+6. For the admin section, register a separate account and assign it the admin role using the local SQL instructions provided above. Log out and log in again, then open the admin panel. Demonstrate the order list and create or edit a product. When demonstrating product deletion, select a product that is not associated with any order or review. PostgreSQL correctly prevents the deletion of products that are referenced by related records.
 
-Не используйте вымышленные универсальные credentials: аккаунты каталожного seed не имеют пароля. Корзина и избранное в учебной версии хранятся в браузере; заказы, позиции, статус демонстрационного платежа, товары и сессии обрабатывает backend/PostgreSQL.
-
+Do not use fabricated universal credentials: catalog seed accounts do not have passwords. In this educational version, the cart and favorites are stored in the browser, while orders, order items, demo payment statuses, products, and sessions are handled by the backend and PostgreSQL.
 ## Project status
 
 Catalog reads, checkout, order history, admin product/category management, user listing, order management, audit logs, anomaly management, replenishment history, and procurement forecasting use PostgreSQL APIs. Basket and favorites remain in browser storage. Storefront review creation and user-facing review history remain local/demo workflows; the admin review list and deletion endpoint use PostgreSQL. Some dashboard aggregates and unfinished storefront workflows still use demo/local data as documented in [docs/migration-audit.md](docs/migration-audit.md). Do not treat browser storage as persistent server data. `src/data/mock.ts` is a fixture for unconverted workflows and test/dev use; production catalog reads have no mock fallback.
